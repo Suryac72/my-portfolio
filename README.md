@@ -31,6 +31,54 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
 
+## Automatic Sanity resume ingestion
+
+The `Ingest Sanity profile data` GitHub Actions workflow runs when it receives
+the `sanity-resume-updated` repository-dispatch event. It also supports manual
+runs from the Actions tab. The ingestion replaces existing `bio` and `resume`
+chunks so old resume content is not left in Pinecone.
+
+### GitHub configuration
+
+Add these repository settings under **Settings > Secrets and variables > Actions**:
+
+| Name | Type |
+| --- | --- |
+| `SANITY_PROJECT_ID` | Variable |
+| `SANITY_DATASET` | Variable |
+| `PINECONE_INDEX` | Variable |
+| `PINECONE_API_KEY` | Secret |
+
+### Sanity webhook configuration
+
+Create an enabled webhook in **sanity.io/manage > API > Webhooks** with:
+
+- **URL:** `https://api.github.com/repos/OWNER/REPOSITORY/dispatches`
+- **Method:** `POST`
+- **Trigger on:** Update
+- **Filter:** `_type == "profile" && delta::changedAny(resume.asset._ref)`
+- **Projection:**
+
+  ```groq
+  {
+    "event_type": "sanity-resume-updated",
+    "client_payload": {
+      "documentId": _id,
+      "assetId": after().resume.asset._ref
+    }
+  }
+  ```
+
+- **HTTP headers:**
+  - `Accept: application/vnd.github+json`
+  - `Authorization: Bearer <TOKEN>`
+  - `X-GitHub-Api-Version: 2022-11-28`
+
+Use a fine-grained GitHub token restricted to this repository with **Contents:
+write** permission. Keep the token only in the Sanity webhook header; do not put
+it in the projection or repository files. A published change to the profile's
+resume asset reference will dispatch the workflow.
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.

@@ -56,8 +56,50 @@ type Message = {
   id: number;
   text: string;
   sender: "user" | "bot";
-  sources?: string[]; // Added optional field for RAG sources
+  sources?: string[];
 };
+
+function formatInline(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={index}>{part.slice(2, -2)}</strong>
+    ) : (
+      part
+    )
+  );
+}
+
+function formatAnswer(text: string) {
+  const blocks = text.trim().split(/\n\s*\n/).filter(Boolean);
+
+  return blocks.map((block, blockIndex) => {
+    const lines = block
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const isList =
+      lines.length > 0 &&
+      lines.every((line) => /^(?:[-*]|\d+\.)\s+/.test(line));
+
+    if (isList) {
+      return (
+        <ul key={blockIndex} className="list-disc space-y-1 pl-5">
+          {lines.map((line, lineIndex) => (
+            <li key={lineIndex}>
+              {formatInline(line.replace(/^(?:[-*]|\d+\.)\s+/, ""))}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    return (
+      <p key={blockIndex} className="leading-6">
+        {formatInline(lines.join(" "))}
+      </p>
+    );
+  });
+}
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
@@ -137,7 +179,7 @@ export default function Chatbot() {
     <div className="fixed bottom-6 right-6 z-50 font-sans">
       {/* CHAT WINDOW */}
       {isOpen && (
-        <div className="mb-4 w-[350px] h-[500px] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
+        <div className="mb-4 flex h-[500px] max-h-[75vh] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl animate-in fade-in slide-in-from-bottom-5 duration-300 dark:border-slate-700 dark:bg-slate-900 sm:w-[380px]">
           {/* Header */}
           <div className="bg-amber-500 p-4 flex justify-between items-center text-white shadow-md">
             <div className="flex items-center gap-2">
@@ -168,22 +210,29 @@ export default function Chatbot() {
                       : "bg-white dark:bg-slate-700 dark:text-gray-100 text-gray-800 border border-gray-100 dark:border-slate-600 rounded-bl-none"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">{msg.text}</p>
+                  {msg.sender === "bot" ? (
+                    <div className="space-y-2 break-words">{formatAnswer(msg.text)}</div>
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                  )}
                 </div>
 
-                {/* Display Sources if available (Only for Bot) */}
                 {msg.sender === "bot" &&
                   msg.sources &&
                   msg.sources.length > 0 && (
-                    <div className="mt-1 max-w-[85%] text-xs text-gray-500 dark:text-gray-400 pl-2">
-                      <p className="font-semibold mb-1">Sources:</p>
-                      <ul className="list-disc pl-4 space-y-1">
-                        {msg.sources.map((source, idx) => (
-                          <li key={idx} className="italic opacity-80">
-                            &quot;{source.slice(0, 60)}...&quot;
-                          </li>
-                        ))}
-                      </ul>
+                    <div className="mt-2 flex max-w-[90%] flex-wrap gap-1.5 pl-1">
+                      {msg.sources.map((source) => (
+                        <span
+                          key={source}
+                          className="rounded-full bg-gray-200 px-2.5 py-1 text-[11px] font-medium text-gray-600 dark:bg-slate-700 dark:text-gray-300"
+                        >
+                          {source === "resume"
+                            ? "Latest resume"
+                            : source === "bio"
+                              ? "About Surya"
+                              : "Profile"}
+                        </span>
+                      ))}
                     </div>
                   )}
               </div>

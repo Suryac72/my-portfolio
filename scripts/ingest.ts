@@ -6,9 +6,9 @@ import { createClient } from "@sanity/client";
 import { PDFLoader } from "@langchain/community/document_loaders/fs/pdf";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { Document } from "@langchain/core/documents";
-import { Pinecone } from "@pinecone-database/pinecone";
-import { PineconeStore } from "@langchain/pinecone";
-import { getEmbeddings } from '../utils/embeddings';
+import type { DocumentRecord } from "@pinecone-database/pinecone";
+import { getEmbeddings } from "../utils/embeddings";
+import { connectToPineconeDocuments } from "../utils/pinecone-documents";
 
 dotenv.config();
 
@@ -34,6 +34,7 @@ async function run() {
   const data = await sanity.fetch(`
     *[_type == "profile"][0] {
       bio,
+      "resumeAssetId": resume.asset._ref,
       "resumeUrl": resume.asset->url
     }
   `);
@@ -66,19 +67,55 @@ async function run() {
 
   const chunks = await splitter.splitDocuments(docs);
 
-  const pinecone = new Pinecone({
-    apiKey: process.env.PINECONE_API_KEY!,
-  });
+  const { index, embeddedField, denseVectorField, textFields } =
+    await connectToPineconeDocuments();
+  const embeddings = denseVectorField ? getEmbeddings() : undefined;
+  const batchSize = 32;
+  const sourceChunkCounts = new Map<string, number>();
 
-  const index = pinecone.Index(process.env.PINECONE_INDEX!);
+  for (const source of ["bio", "resume"]) {
+    await index.documents.delete({
+      filter: { source: { $eq: source } },
+    });
+  }
 
-  await PineconeStore.fromDocuments(
-    chunks,
-    getEmbeddings(),
-    { pineconeIndex: index }
-  );
+  for (let offset = 0; offset < chunks.length; offset += batchSize) {
+    const batch = chunks.slice(offset, offset + batchSize);
+    const vectors = embeddings
+      ? await embeddings.embedDocuments(batch.map((chunk) => chunk.pageContent))
+      : undefined;
+    const documents = batch.map((chunk, batchIndex) => {
+      const source = String(chunk.metadata.source ?? "document");
+      const chunkNumber = sourceChunkCounts.get(source) ?? 0;
+      sourceChunkCounts.set(source, chunkNumber + 1);
+      const document: DocumentRecord = {
+        _id: `${source}#${chunkNumber}`,
+        pageContent: chunk.pageContent,
+        source,
+      };
+
+      for (const field of textFields) {
+        document[field] = chunk.pageContent;
+      }
+
+      if (source === "resume" && data.resumeAssetId) {
+        document.resumeAssetId = data.resumeAssetId;
+      }
+
+      if (denseVectorField && vectors) {
+        document[denseVectorField] = vectors[batchIndex];
+      }
+
+      return document;
+    });
+
+    await index.documents.upsert({ documents });
+  }
 
   console.log("✅ Ingestion complete");
 }
 
-run().catch(console.error);
+run().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
