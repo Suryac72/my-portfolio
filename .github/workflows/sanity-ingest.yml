@@ -1,3 +1,4 @@
+
 name: Ingest Sanity profile data
 
 on:
@@ -16,6 +17,19 @@ jobs:
   ingest:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
+    env:
+      # Sanity configuration
+      NEXT_PUBLIC_SANITY_PROJECT_ID: ${{ vars.NEXT_PUBLIC_SANITY_PROJECT_ID }}
+      NEXT_PUBLIC_SANITY_DATASET: ${{ vars.NEXT_PUBLIC_SANITY_DATASET }}
+      SANITY_PROJECT_ID: ${{ vars.NEXT_PUBLIC_SANITY_PROJECT_ID }}
+      SANITY_DATASET: ${{ vars.NEXT_PUBLIC_SANITY_DATASET }}
+      SANITY_API_READ_TOKEN: ${{ secrets.SANITY_API_READ_TOKEN }}
+
+      # Pinecone configuration
+      PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
+      PINECONE_INDEX: ${{ vars.PINECONE_INDEX }}
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,10 +43,24 @@ jobs:
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
 
+      - name: Validate environment variables
+        shell: bash
+        run: |
+          required_vars=(
+            NEXT_PUBLIC_SANITY_PROJECT_ID
+            NEXT_PUBLIC_SANITY_DATASET
+            PINECONE_API_KEY
+            PINECONE_INDEX
+          )
+
+          for var in "${required_vars[@]}"; do
+            if [[ -z "${!var}" ]]; then
+              echo "::error::Missing GitHub configuration: $var"
+              exit 1
+            fi
+          done
+
+          echo "All required environment variables are configured."
+
       - name: Ingest Sanity profile into Pinecone
         run: npm run ingest
-        env:
-          NEXT_PUBLIC_SANITY_PROJECT_ID: ${{ vars.NEXT_PUBLIC_SANITY_PROJECT_ID }}
-          NEXT_PUBLIC_SANITY_DATASET: ${{ vars.NEXT_PUBLIC_SANITY_DATASET }}
-          PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
-          PINECONE_INDEX: ${{ vars.PINECONE_INDEX }}
