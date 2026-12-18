@@ -81,6 +81,12 @@ resume asset reference will dispatch the workflow.
 
 ## Deploy on Vercel
 
+Before deploying, add `NEXT_PUBLIC_SANITY_PROJECT_ID` and
+`NEXT_PUBLIC_SANITY_DATASET` under **Project Settings > Environment Variables**
+in Vercel. Set them for each environment you deploy (Production, Preview, or
+Development), then redeploy. Get these values from your Sanity project settings;
+the local `.env` file is not uploaded to Vercel.
+
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
