@@ -41,6 +41,8 @@ class PineconeHostedEmbeddings extends Embeddings {
   }
 
   private async embed(texts: string[], inputType: "passage" | "query") {
+    if (texts.length === 0) return [];
+
     const result = await this.caller.call(() =>
       this.pinecone.inference.embed({
         model: "multilingual-e5-large",
@@ -49,9 +51,18 @@ class PineconeHostedEmbeddings extends Embeddings {
       })
     );
 
+    if (result.data.length !== texts.length) {
+      throw new Error(
+        `Pinecone returned ${result.data.length} embeddings for ${texts.length} inputs`
+      );
+    }
+
     return result.data.map((embedding) => {
       if (embedding.vectorType !== "dense") {
         throw new Error("Pinecone returned a non-dense embedding");
+      }
+      if (embedding.values.length === 0) {
+        throw new Error("Pinecone returned an empty dense embedding");
       }
       return embedding.values;
     });

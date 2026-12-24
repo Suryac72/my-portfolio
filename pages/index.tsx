@@ -69,7 +69,9 @@ export default function Home({
 export const getStaticProps: GetStaticProps = async () => {
   const aboutData = await fetchQuery(`*[_type == "about"]`);
   const skillsData = await fetchQuery(`*[_type == "skills"]`);
-  const projects = await fetchQuery(`*[_type == "works"]`);
+  const projects = await fetchQuery(
+    `*[_type == "works"] | order(_createdAt desc)`
+  );
   const header = await fetchQuery(`*[_type == "header"]`);
   const contactDetails = await fetchQuery(`*[_type == "personalInformation"]`);
   const servicesData = await fetchQuery(`*[_type == "services"]`);

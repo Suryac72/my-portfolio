@@ -2,16 +2,39 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { urlFor } from "@/utils/sanity-client";
+import { backendTechnologies, frontendTechnologies } from "@/utils/constants";
 import { ExternalLink, Github } from "lucide-react";
 
 interface ProjectsProps {
   projects: any[];
 }
 
+function getProjectCategories(technologies: string[] = []) {
+  const normalizedTechnologies = technologies.map((technology) =>
+    technology.toLowerCase().replace(/[^a-z0-9]/g, "")
+  );
+  const categories: string[] = [];
+
+  if (normalizedTechnologies.some((technology) => frontendTechnologies.has(technology))) {
+    categories.push("frontend");
+  }
+  if (normalizedTechnologies.some((technology) => backendTechnologies.has(technology))) {
+    categories.push("backend");
+  }
+
+  return categories;
+}
+
 export const Projects: React.FC<ProjectsProps> = ({ projects }) => {
   const [activeFilter, setActiveFilter] = useState("all");
 
-  const filters = ["All", "Web", "Design"];
+  const filters = ["All", "Frontend", "Backend"];
+  const filteredProjects =
+    activeFilter === "all"
+      ? projects
+      : projects.filter((project) =>
+          getProjectCategories(project.technologies).includes(activeFilter)
+        );
 
   return (
     <section id="projects" className="py-20 bg-gray-50 dark:bg-gray-800 relative overflow-hidden">
@@ -33,8 +56,8 @@ export const Projects: React.FC<ProjectsProps> = ({ projects }) => {
         </div>
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {projects.map((project, index) => (
-            <div key={index} className="group relative bg-white dark:bg-gray-900 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-2">
+          {filteredProjects.map((project, index) => (
+            <div key={project._id ?? index} className="group relative bg-white dark:bg-gray-900 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-2">
               <div className="relative h-64 overflow-hidden bg-gray-200 dark:bg-gray-700">
                 <Image src={urlFor(project.thumbnailImage)?.url() || "/placeholder.jpg"} alt={project.title} fill className="object-cover group-hover:scale-110 transition-transform duration-500" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
@@ -75,7 +98,7 @@ export const Projects: React.FC<ProjectsProps> = ({ projects }) => {
           ))}
         </div>
 
-        {projects.length > 6 && (
+        {filteredProjects.length > 6 && (
           <div className="text-center mt-12">
             <button className="px-8 py-4 bg-gradient-to-r from-yellow-400 to-yellow-600 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300">Load More Projects</button>
           </div>

@@ -72,12 +72,7 @@ async function run() {
   const embeddings = denseVectorField ? getEmbeddings() : undefined;
   const batchSize = 32;
   const sourceChunkCounts = new Map<string, number>();
-
-  for (const source of ["bio", "resume"]) {
-    await index.documents.delete({
-      filter: { source: { $eq: source } },
-    });
-  }
+  const documentsToUpsert: DocumentRecord[] = [];
 
   for (let offset = 0; offset < chunks.length; offset += batchSize) {
     const batch = chunks.slice(offset, offset + batchSize);
@@ -109,7 +104,19 @@ async function run() {
       return document;
     });
 
-    await index.documents.upsert({ documents });
+    documentsToUpsert.push(...documents);
+  }
+
+  for (const source of ["bio", "resume"]) {
+    await index.documents.delete({
+      filter: { source: { $eq: source } },
+    });
+  }
+
+  for (let offset = 0; offset < documentsToUpsert.length; offset += batchSize) {
+    await index.documents.upsert({
+      documents: documentsToUpsert.slice(offset, offset + batchSize),
+    });
   }
 
   console.log("✅ Ingestion complete");

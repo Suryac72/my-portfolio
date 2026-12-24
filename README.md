@@ -40,14 +40,15 @@ chunks so old resume content is not left in Pinecone.
 
 ### GitHub configuration
 
-Add these repository settings under **Settings > Secrets and variables > Actions**:
+Add these repository secrets under **Settings > Secrets and variables > Actions**.
+The names must match the workflow:
 
 | Name | Type |
 | --- | --- |
-| `SANITY_PROJECT_ID` | Variable |
-| `SANITY_DATASET` | Variable |
-| `PINECONE_INDEX` | Variable |
+| `NEXT_PUBLIC_SANITY_PROJECT_ID` | Secret |
+| `NEXT_PUBLIC_SANITY_DATASET` | Secret |
 | `PINECONE_API_KEY` | Secret |
+| `PINECONE_INDEX` | Secret |
 
 ### Sanity webhook configuration
 
